@@ -1,0 +1,147 @@
+header {
+  padding: 18px 28px;
+}
+
+header h1 {
+  font-size: 22px;
+}
+
+header nav button {
+  padding: 8px 14px;
+  transition: background 0.18s;
+}
+
+header nav button:not(.on):hover {
+  background: #ffffff22;
+}
+
+.ap-progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.ap-progress progress {
+  flex: 1;
+  height: 10px;
+  accent-color: var(--red);
+}
+
+.ap-scroll {
+  overflow-x: auto;
+  padding-right: 8px;
+}
+
+.ap-row {
+  display: grid;
+  grid-template-columns: 2.2fr 1.4fr 1.6fr 1.5fr;
+  gap: 16px;
+  align-items: center;
+  min-width: 900px;
+  padding: 16px 22px;
+  border-radius: 14px;
+}
+
+.ap-head {
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ap-line {
+  margin-top: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+
+.ap-row small {
+  display: block;
+  margin-top: 4px;
+  color: #575b6b;
+}
+
+.ap-who {
+  display: flex;
+  align-items: center;
+}
+
+.ap-who i {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #e7e5f4;
+  color: var(--red);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.ap-row em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--red);
+  background: #e7e5f4;
+  border-radius: 8px;
+  padding: 4px 9px;
+}
+
+.ap-swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.ap-swap span {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ap-swap span:first-child,
+.ap-swap .new {
+  padding: 3px 7px;
+  border: 1px solid #8c86b8;
+  border-radius: 7px;
+}
+
+.ap-swap .new {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ap-ok,
+.ap-no {
+  min-height: 40px;
+  padding: 6px 18px;
+  margin-right: 6px;
+  border-radius: 10px;
+  border-color: var(--red);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+
+.ap-ok {
+  background: var(--red);
+  color: #fff;
+}
+
+.ap-no {
+  color: var(--red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-line,
+  .ap-ok,
+  .ap-no,
+  header nav button {
+    transition: none;
+  }
+}

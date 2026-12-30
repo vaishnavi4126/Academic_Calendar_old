@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PERIODS, TERM } from "@/lib/data";
 import { add, clashes, DAYS, sessions, useStore, weekday } from "@/lib/store";
 import type { Change, Rec, Session } from "@/lib/types";
-import "./TeacherCalendar.css";
+import "../shared/TeacherCalendar.css";
 
 const VIEWS = ["Week", "Day", "Month", "Lab timetable"];
 const monday = (d: string) => add(d, -((weekday(d) + 6) % 7));
@@ -13,8 +13,8 @@ const shiftMonth = (d: string, n: number) => new Date(Date.UTC(Number(d.slice(0,
 
 export default function TeacherCalendar() {
   const { data, user, today, update } = useStore();
-  const [edit, setEdit] = useState<{ s: Session; action: "Move" | "Sub" } | null>(null);
-  const [form, setForm] = useState({ date: "", start: "", sub: "" });
+  const [edit, setEdit] = useState<{ s: Session; action: "Move" | "Sub" | "Done" } | null>(null);
+  const [form, setForm] = useState({ date: "", start: "", sub: "", present: "", total: "" });
   const [note, setNote] = useState({ key: "", text: "" });
   const [view, setView] = useState("Week");
   const [date, setDate] = useState(today);
@@ -24,8 +24,8 @@ export default function TeacherCalendar() {
   const first = monday(date.slice(0, 8) + "01");
   const month = Array.from({ length: 42 }, (_, i) => add(first, i));
   const all = view === "Month" ? sessions(data, first, add(first, 41)) : sessions(data, week[0], week[5]);
-  const mine = (s: Session) => s.who === user.name || s.teacher === user.name;
-  const shown = all.filter((s) => (view === "Lab timetable" ? s.type === "Lab" : mine(s)));
+  const mine = (s: Session) => s.who === user.name; // who = the person actually taking the class
+  const shown = all.filter((s) => mine(s) && (view !== "Lab timetable" || s.type === "Lab"));
   const clash = (s: Session) => all.some((o) => clashes(s, o));
   const own = all.filter((s) => s.who === user.name && s.status !== "Cancelled" && week.includes(s.on));
   const holiday = (d: string) => data.items.filter((i) => i.date === d);
@@ -47,6 +47,14 @@ export default function TeacherCalendar() {
     const { s, action } = edit;
     const fail = (text: string) => setNote({ key: "form", text });
     let request: Change;
+    if (action === "Done") {
+      const present = Number(form.present), total = Number(form.total);
+      const filled = form.present !== "" || form.total !== "";
+      if (filled && !(Number.isInteger(present) && Number.isInteger(total) && total > 0 && present >= 0 && present <= total))
+        return fail("Check the present and total numbers.");
+      save(s, "Completed", { status: "Completed", request: undefined, ...(filled ? { present, total } : {}) });
+      return setEdit(null);
+    }
     if (action === "Sub") {
       if (!form.sub) return fail("Choose a substitute teacher.");
       request = { action, sub: form.sub };
@@ -54,16 +62,16 @@ export default function TeacherCalendar() {
       if (!form.date || form.date < TERM.from || form.date > TERM.to || weekday(form.date) === 0 || holiday(form.date).some((i) => i.kind === "Holiday"))
         return fail("Choose a working day within the term.");
       if (`${form.date}T${form.start}` <= stamp) return fail("Choose a time in the future.");
-      if (busyAt(form.date, form.start).some((o) => o.key !== s.key && (o.room === s.room || o.who === s.who)))
-        return fail("The room or teacher is already booked then.");
+      if (sessions(data, form.date, form.date).some((o) => clashes({ ...s, on: form.date, at: form.start }, o)))
+        return fail("The room, teacher or class is already booked then.");
       request = { action, date: form.date, start: form.start };
     }
     save(s, `${action} requested`, { request });
     setEdit(null);
   };
-  const open = (s: Session, action: "Move" | "Sub") => {
+  const open = (s: Session, action: "Move" | "Sub" | "Done") => {
     setEdit({ s, action });
-    setForm({ date: s.on, start: s.at, sub: "" });
+    setForm({ date: s.on, start: s.at, sub: "", present: "", total: "" });
     setNote({ key: "", text: "" });
   };
 
@@ -75,6 +83,7 @@ export default function TeacherCalendar() {
     const mark = (status: Rec["status"]) => {
       if (stamp < from) return setNote({ key: s.key, text: `Available from ${s.at} on ${short(s.on)}.` });
       setNote({ key: "", text: "" });
+      if (status === "Completed") return open(s, "Done");
       save(s, status, { status });
     };
     return (
@@ -87,15 +96,15 @@ export default function TeacherCalendar() {
         <div className="tc-foot">
           <span className={`tc-status ${label.replace(" ", "")}`}>{label}</span>
           {s.request && <p>{s.request.action} requested, waiting for approval</p>}
-          {mine(s) && (
+          {s.who === user.name && s.status !== "Cancelled" && (
             <div className="tc-acts">
               {closed ? (
-                <button onClick={() => save(s, "Undone", { status: "Not marked" })}>Undo</button>
+                <button onClick={() => save(s, "Reopened", { status: "Not marked", present: undefined, total: undefined })}>Undo</button>
               ) : (
                 <>
-                  {s.status !== "Started" && !ended && <button className="go" onClick={() => mark("Started")}>▶ Start</button>}
+                  {s.status === "Not marked" && !ended && <button className="go" onClick={() => mark("Started")}>▶ Start</button>}
                   <button className="ok" onClick={() => mark("Completed")}>✓ Done</button>
-                  {s.request ? (
+                  {s.status !== "Not marked" ? null : s.request ? (
                     <button onClick={() => save(s, "Request withdrawn", { request: undefined })}>Withdraw request</button>
                   ) : (
                     <>
@@ -119,7 +128,7 @@ export default function TeacherCalendar() {
       <div className="tc-top">
         <div>
           <h2>{view === "Lab timetable" ? "Lab timetable" : "My teaching timetable"}</h2>
-          <p>{view === "Lab timetable" ? "All lab sessions this week." : `Classes and rooms for ${user.name}.`}</p>
+          <p>{view === "Lab timetable" ? `Lab sessions this week for ${user.name}.` : `Classes and rooms for ${user.name}.`}</p>
         </div>
         <div className="tc-box">
           {VIEWS.map((v) => <button key={v} className={v === view ? "on" : ""} onClick={() => setView(v)}>{v}</button>)}
@@ -185,8 +194,13 @@ export default function TeacherCalendar() {
       {edit && (
         <div className="tc-shade">
           <div className="tc-dialog" role="dialog" aria-modal="true">
-            <h3>{edit.action === "Move" ? "Move" : "Substitute for"} {edit.s.subject}</h3>
-            {edit.action === "Move" ? (
+            <h3>{edit.action === "Move" ? "Move" : edit.action === "Done" ? "Attendance for" : "Substitute for"} {edit.s.subject}</h3>
+            {edit.action === "Done" ? (
+              <>
+                <label>Present<input type="number" min="0" value={form.present} onChange={(e) => setForm({ ...form, present: e.target.value })} /></label>
+                <label>Total<input type="number" min="1" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} /></label>
+              </>
+            ) : edit.action === "Move" ? (
               <>
                 <label>Date<input type="date" value={form.date} max={TERM.to} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
                 <label>Time<select value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })}>{PERIODS.map((p) => <option key={p}>{p}</option>)}</select></label>
@@ -195,12 +209,12 @@ export default function TeacherCalendar() {
               <label>Teacher
                 <select value={form.sub} onChange={(e) => setForm({ ...form, sub: e.target.value })}>
                   <option value="">Choose…</option>
-                  {data.users.filter((u) => u.role !== "Admin" && u.name !== edit.s.who && !busyAt(edit.s.on, edit.s.at).some((o) => o.who === u.name)).map((u) => <option key={u.name}>{u.name}</option>)}
+                  {data.users.filter((u) => u.role === "Professor" && u.name !== edit.s.who && !busyAt(edit.s.on, edit.s.at).some((o) => o.who === u.name)).map((u) => <option key={u.name}>{u.name}</option>)}
                 </select>
               </label>
             )}
             {note.key === "form" && <p className="tc-warn" role="alert">{note.text}</p>}
-            <button className="on" onClick={submit}>Send request</button>
+            <button className="on" onClick={submit}>{edit.action === "Done" ? "Confirm Done" : "Send request"}</button>
             <button onClick={() => setEdit(null)}>Close</button>
           </div>
         </div>

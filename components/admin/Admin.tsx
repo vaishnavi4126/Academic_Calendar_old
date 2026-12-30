@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PERIODS, TERM } from "@/lib/data";
 import { DAYS, group, sessions, uniq, useStore } from "@/lib/store";
 import type { Item, Role, Slot, User } from "@/lib/types";
-import { Table } from "./ui";
+import { Table } from "../shared/ui";
 
 const blank = { school: "", program: "", subject: "", type: "Lecture", day: "1", start: "09:00", room: "", teacher: "" };
 

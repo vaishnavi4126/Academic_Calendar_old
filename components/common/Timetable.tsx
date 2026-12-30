@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { PERIODS } from "@/lib/data";
 import { add, clashes, DAYS, group, sessions, uniq, useStore, weekday } from "@/lib/store";
-import { ClassCard } from "./Teaching";
-import { Select, Table, Tabs } from "./ui";
+import { ClassCard } from "../shared/ClassCard";
+import { Select, Table, Tabs } from "../shared/ui";
 
 export default function Timetable() {
   const { data, today } = useStore();

@@ -35,13 +35,46 @@ const Store = createContext<Ctx | null>(null);
 export const useStore = () => useContext(Store)!;
 const KEY = "academic-dashboard-v1";
 
+/** Deterministic FNV-1a hash of the seed so stale localStorage resets when lib/data.ts changes. */
+function hashSeed(input: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+const SEED_VERSION = hashSeed(JSON.stringify(seed));
+
+function loadStoredData(): Data {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed?.version === SEED_VERSION && parsed.data && Array.isArray(parsed.data.slots)) {
+      return parsed.data;
+    }
+  } catch {
+    // Ignore malformed cache and fall back to fresh seed
+  }
+  return seed;
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data | null>(null);
   const [user, setUser] = useState<User>(seed.users[0]);
   useEffect(() => {
-    try { setData(JSON.parse(localStorage.getItem(KEY)!) ?? seed); } catch { setData(seed); }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setData(loadStoredData());
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
-  useEffect(() => { if (data) localStorage.setItem(KEY, JSON.stringify(data)); }, [data]);
+  useEffect(() => {
+    if (data) localStorage.setItem(KEY, JSON.stringify({ version: SEED_VERSION, data }));
+  }, [data]);
   if (!data) return <p>Loading…</p>;
   const update: Ctx["update"] = (text, fn) => setData(old => {
     const next: Data = structuredClone(old!);

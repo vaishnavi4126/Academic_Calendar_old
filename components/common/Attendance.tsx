@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { add, DAYS, group, sessions, uniq, useStore, weekday } from "@/lib/store";
 import type { Session } from "@/lib/types";
-import { Select, Table, Tabs } from "./ui";
+import { Select, Table, Tabs } from "../shared/ui";
 
 const pct = (l: Session[]) => Math.round(100 * l.reduce((n, s) => n + s.present!, 0) / l.reduce((n, s) => n + s.total!, 0));
 
